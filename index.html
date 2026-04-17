@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#2563eb">
+<title>Uitdrogingsmonitor</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 0;
+    background: #f3f4f6;
+    color: #111827;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header {
+    background: #2563eb;
+    color: white;
+    padding: 14px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header .sub { font-size: 12px; opacity: 0.9; margin-top: 2px; }
+  main { padding: 12px; max-width: 640px; margin: 0 auto; }
+  .card {
+    background: white;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  h2 { font-size: 15px; margin: 0 0 10px 0; color: #374151; }
+  label { display: block; font-size: 13px; color: #4b5563; margin-bottom: 4px; font-weight: 500; }
+  .field { margin-bottom: 12px; }
+  .opts { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .opt {
+    display: block;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    background: #fafafa;
+    transition: all 0.15s;
+  }
+  .opt input { display: none; }
+  .opt.selected {
+    background: #dbeafe;
+    border-color: #2563eb;
+    color: #1e40af;
+    font-weight: 500;
+  }
+  .opt .pts { float: right; color: #9ca3af; font-size: 12px; }
+  .opt.selected .pts { color: #2563eb; }
+  input[type="number"], input[type="text"], textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 16px;
+    background: white;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  button {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    background: #2563eb;
+    color: white;
+  }
+  button.secondary { background: #6b7280; }
+  button.danger { background: #dc2626; }
+  button:active { opacity: 0.85; }
+  .score-box {
+    text-align: center;
+    padding: 16px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  .score-box .num { font-size: 32px; font-weight: 700; line-height: 1; }
+  .score-box .lbl { font-size: 13px; margin-top: 4px; }
+  .green { background: #d1fae5; color: #065f46; }
+  .yellow { background: #fef3c7; color: #92400e; }
+  .red { background: #fee2e2; color: #991b1b; }
+  .history-item {
+    padding: 10px 0;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 13px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-item .time { color: #6b7280; font-size: 12px; }
+  .history-item .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: 6px;
+  }
+  .empty { text-align: center; color: #9ca3af; padding: 20px; font-size: 13px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tab {
+    flex: 1;
+    padding: 8px;
+    text-align: center;
+    background: white;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    color: #6b7280;
+  }
+  .tab.active { background: #2563eb; color: white; }
+  .hide { display: none; }
+  .alert {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+  .alert.warn { background: #fef3c7; color: #92400e; border-left: 3px solid #f59e0b; }
+  .alert.danger { background: #fee2e2; color: #991b1b; border-left: 3px solid #dc2626; }
+  .alert.info { background: #dbeafe; color: #1e40af; border-left: 3px solid #2563eb; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  details { margin-top: 10px; }
+  summary { font-size: 13px; color: #6b7280; cursor: pointer; padding: 6px 0; }
+  .small { font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Uitdrogingsmonitor</h1>
+  <div class="sub">Diarree bij kind - scoring & trend</div>
+</header>
+<main>
+  <div class="tabs">
+    <div class="tab active" data-tab="nieuw">Nieuwe meting</div>
+    <div class="tab" data-tab="historie">Historie</div>
+    <div class="tab" data-tab="instel">Instellingen</div>
+  </div>
+
+  <section id="tab-nieuw">
+    <div class="card">
+      <h2>Algemene toestand (slapheid)</h2>
+      <div class="opts" data-group="algemeen">
+        <label class="opt"><input type="radio" name="algemeen" value="0">Normaal, alert <span class="pts">0</span></label>
+        <label class="opt"><input type="radio" name="algemeen" value="1">Dorst, onrustig of prikkelbaar <span class="pts">1</span></label>
+        <label class="opt"><input type="radio" name="algemeen" value="2">Slap, sufheid, bewusteloos <span class="pts">2</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Ogen</h2>
+      <div class="opts" data-group="ogen">
+        <label class="opt"><input type="radio" name="ogen" value="0">Normaal <span class="pts">0</span></label>
+        <label class="opt"><input type="radio" name="ogen" value="1">Licht ingezonken <span class="pts">1</span></label>
+        <label class="opt"><input type="radio" name="ogen" value="2">Diep ingezonken <span class="pts">2</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Slijmvliezen / tong</h2>
+      <div class="opts" data-group="tong">
+        <label class="opt"><input type="radio" name="tong" value="0">Vochtig <span class="pts">0</span></label>
+        <label class="opt"><input type="radio" name="tong" value="1">Plakkerig <span class="pts">1</span></label>
+        <label class="opt"><input type="radio" name="tong" value="2">Droog <span class="pts">2</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Tranen bij huilen</h2>
+      <div class="opts" data-group="tranen">
+        <label class="opt"><input type="radio" name="tranen" value="0">Normaal <span class="pts">0</span></label>
+        <label class="opt"><input type="radio" name="tranen" value="1">Verminderd <span class="pts">1</span></label>
+        <label class="opt"><input type="radio" name="tranen" value="2">Afwezig <span class="pts">2</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Huidturgor</h2>
+      <div class="small" style="margin-bottom:8px">Knijp huid op buik of borst; hoe snel gaat het terug?</div>
+      <div class="opts" data-group="turgor">
+        <label class="opt"><input type="radio" name="turgor" value="0">Direct terug (normaal) <span class="pts">0</span></label>
+        <label class="opt"><input type="radio" name="turgor" value="1">Langzaam terug (&lt; 2 sec) <span class="pts">1</span></label>
+        <label class="opt"><input type="radio" name="turgor" value="2">Blijft staan (&gt; 2 sec) <span class="pts">2</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Capillaire refill</h2>
+      <div class="small" style="margin-bottom:8px">Druk op nagelbed; hoe snel wordt het weer roze?</div>
+      <div class="opts" data-group="crt">
+        <label class="opt"><input type="radio" name="crt" value="0">&lt; 2 seconden <span class="pts">0</span></label>
+        <label class="opt"><input type="radio" name="crt" value="1">2-3 seconden <span class="pts">1</span></label>
+        <label class="opt"><input type="radio" name="crt" value="2">&gt; 3 seconden <span class="pts">2</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Plassen (luiers / toilet)</h2>
+      <div class="opts" data-group="plas">
+        <label class="opt"><input type="radio" name="plas" value="0">Normaal <span class="pts">0</span></label>
+        <label class="opt"><input type="radio" name="plas" value="1">Minder / donkere urine <span class="pts">1</span></label>
+        <label class="opt"><input type="radio" name="plas" value="2">Al &gt; 6-8 uur niet geplast <span class="pts">2</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Ademhaling / hartslag</h2>
+      <div class="opts" data-group="ademhaling">
+        <label class="opt"><input type="radio" name="ademhaling" value="0">Normaal <span class="pts">0</span></label>
+        <label class="opt"><input type="radio" name="ademhaling" value="1">Sneller dan normaal <span class="pts">1</span></label>
+        <label class="opt"><input type="radio" name="ademhaling" value="2">Snel en diep / zwakke pols <span class="pts">2</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Gewicht & metingen</h2>
+      <div class="row">
+        <div class="field">
+          <label>Gewicht nu (kg)</label>
+          <input type="number" id="gewicht" step="0.01" min="0" placeholder="bv. 12.4">
+        </div>
+        <div class="field">
+          <label>Temp. (&deg;C)</label>
+          <input type="number" id="temp" step="0.1" min="30" max="45" placeholder="bv. 38.2">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>Diarree (aantal sinds vorige meting)</label>
+          <input type="number" id="diarree" min="0" step="1" placeholder="0">
+        </div>
+        <div class="field">
+          <label>Braken (aantal)</label>
+          <input type="number" id="braken" min="0" step="1" placeholder="0">
+        </div>
+      </div>
+      <div class="field">
+        <label>Vocht binnen (ml sinds vorige meting)</label>
+        <input type="number" id="vocht" min="0" step="10" placeholder="bv. 150">
+      </div>
+      <div class="field">
+        <label>Opmerkingen</label>
+        <textarea id="notitie" placeholder="bv. ORS gegeven, temperatuur gezakt..."></textarea>
+      </div>
+    </div>
+
+    <div id="livescore"></div>
+
+    <div class="card">
+      <button id="opslaan">Meting opslaan</button>
+    </div>
+
+    <div class="alert info">
+      <strong>Let op:</strong> Dit is een hulpmiddel, geen medisch advies. Bij score &ge; 5, aanhoudend braken, geen plassen &gt; 8 uur, sufheid, of &gt; 5-10% gewichtsverlies: direct contact met arts / spoedeisende hulp.
+    </div>
+  </section>
+
+  <section id="tab-historie" class="hide">
+    <div class="card">
+      <h2>Trend</h2>
+      <canvas id="chart" width="600" height="180" style="width:100%;height:180px"></canvas>
+      <div class="small" style="margin-top:6px">Blauwe lijn = score, groene lijn = gewicht</div>
+    </div>
+    <div class="card">
+      <h2>Metingen</h2>
+      <div id="history"></div>
+    </div>
+  </section>
+
+  <section id="tab-instel" class="hide">
+    <div class="card">
+      <h2>Kind</h2>
+      <div class="field">
+        <label>Naam</label>
+        <input type="text" id="naam" placeholder="bv. Sara">
+      </div>
+      <div class="field">
+        <label>Leeftijd</label>
+        <input type="text" id="leeftijd" placeholder="bv. 2 jaar">
+      </div>
+      <div class="field">
+        <label>Startgewicht (kg) - vóór ziek worden</label>
+        <input type="number" id="startgewicht" step="0.01" min="0">
+        <div class="small">Nodig voor berekening % gewichtsverlies.</div>
+      </div>
+      <button id="saveInstel">Opslaan</button>
+    </div>
+    <div class="card">
+      <h2>Data</h2>
+      <button class="secondary" id="export">Exporteer (JSON)</button>
+      <div style="height:8px"></div>
+      <button class="danger" id="wissen">Alle metingen wissen</button>
+    </div>
+    <div class="card">
+      <h2>Over scoring</h2>
+      <div class="small" style="line-height:1.5">
+        Gebaseerd op klinische uitdrogingsscore. Totaal 0-16 punten:<br>
+        <strong>0-2:</strong> geen / minimale uitdroging<br>
+        <strong>3-5:</strong> lichte-matige uitdroging - extra ORS, goed monitoren<br>
+        <strong>6-10:</strong> matige-ernstige uitdroging - arts raadplegen<br>
+        <strong>&ge; 11:</strong> ernstige uitdroging - SEH<br><br>
+        Altijd ook letten op alarmsignalen: bloed in ontlasting, hoge koorts, hevige buikpijn, niet wakker te krijgen, holle fontanel (baby), ingevallen ogen.
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const STORE_KEY = 'uitdroging_metingen_v1';
+const CFG_KEY = 'uitdroging_config_v1';
+
+const groups = ['algemeen','ogen','tong','tranen','turgor','crt','plas','ademhaling'];
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+  catch(e) { return []; }
+}
+function save(data) { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+function loadCfg() {
+  try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; }
+  catch(e) { return {}; }
+}
+function saveCfg(cfg) { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
+
+function calcScore() {
+  let total = 0;
+  let filled = 0;
+  groups.forEach(g => {
+    const el = document.querySelector(`input[name="${g}"]:checked`);
+    if (el) { total += parseInt(el.value); filled++; }
+  });
+  return { total, filled };
+}
+
+function scoreCategory(total) {
+  if (total <= 2) return { lbl: 'Geen/minimaal', cls: 'green' };
+  if (total <= 5) return { lbl: 'Licht-matig', cls: 'yellow' };
+  if (total <= 10) return { lbl: 'Matig-ernstig', cls: 'red' };
+  return { lbl: 'Ernstig', cls: 'red' };
+}
+
+function renderLive() {
+  const { total, filled } = calcScore();
+  const box = document.getElementById('livescore');
+  if (filled === 0) { box.innerHTML = ''; return; }
+  const cat = scoreCategory(total);
+  const cfg = loadCfg();
+  const gewEl = document.getElementById('gewicht');
+  const gew = parseFloat(gewEl.value);
+  let verliesHtml = '';
+  if (cfg.startgewicht && gew) {
+    const pct = ((cfg.startgewicht - gew) / cfg.startgewicht) * 100;
+    const pctStr = pct.toFixed(1);
+    let cls = 'green';
+    if (pct >= 10) cls = 'red';
+    else if (pct >= 5) cls = 'yellow';
+    else if (pct < 0) cls = 'green';
+    verliesHtml = `<div class="score-box ${cls}"><div class="num">${pctStr}%</div><div class="lbl">gewichtsverlies</div></div>`;
+  }
+  box.innerHTML = `
+    <div class="score-box ${cat.cls}">
+      <div class="num">${total} / 16</div>
+      <div class="lbl">${cat.lbl} (${filled}/${groups.length} items)</div>
+    </div>
+    ${verliesHtml}
+  `;
+}
+
+document.querySelectorAll('.opt').forEach(opt => {
+  opt.addEventListener('click', () => {
+    const input = opt.querySelector('input');
+    const name = input.name;
+    document.querySelectorAll(`.opt input[name="${name}"]`).forEach(i => {
+      i.closest('.opt').classList.remove('selected');
+    });
+    opt.classList.add('selected');
+    input.checked = true;
+    renderLive();
+  });
+});
+
+['gewicht','temp','diarree','braken','vocht'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderLive);
+});
+
+document.getElementById('opslaan').addEventListener('click', () => {
+  const { total, filled } = calcScore();
+  if (filled === 0 && !document.getElementById('gewicht').value) {
+    alert('Vul minimaal één observatie of gewicht in.');
+    return;
+  }
+  const meting = {
+    ts: Date.now(),
+    scores: {},
+    total,
+    filled,
+    gewicht: parseFloat(document.getElementById('gewicht').value) || null,
+    temp: parseFloat(document.getElementById('temp').value) || null,
+    diarree: parseInt(document.getElementById('diarree').value) || 0,
+    braken: parseInt(document.getElementById('braken').value) || 0,
+    vocht: parseInt(document.getElementById('vocht').value) || 0,
+    notitie: document.getElementById('notitie').value.trim()
+  };
+  groups.forEach(g => {
+    const el = document.querySelector(`input[name="${g}"]:checked`);
+    meting.scores[g] = el ? parseInt(el.value) : null;
+  });
+  const data = load();
+  data.push(meting);
+  save(data);
+  resetForm();
+  alert('Meting opgeslagen.');
+  showTab('historie');
+});
+
+function resetForm() {
+  document.querySelectorAll('.opt').forEach(o => o.classList.remove('selected'));
+  document.querySelectorAll('input[type=radio]').forEach(i => i.checked = false);
+  ['gewicht','temp','diarree','braken','vocht'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('notitie').value = '';
+  renderLive();
+}
+
+function renderHistory() {
+  const data = load().slice().sort((a,b) => b.ts - a.ts);
+  const container = document.getElementById('history');
+  if (data.length === 0) {
+    container.innerHTML = '<div class="empty">Nog geen metingen.</div>';
+    return;
+  }
+  const cfg = loadCfg();
+  container.innerHTML = data.map(m => {
+    const d = new Date(m.ts);
+    const cat = scoreCategory(m.total);
+    const tijd = d.toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' });
+    let pct = '';
+    if (cfg.startgewicht && m.gewicht) {
+      const p = ((cfg.startgewicht - m.gewicht) / cfg.startgewicht) * 100;
+      pct = ` · verlies ${p.toFixed(1)}%`;
+    }
+    const extra = [];
+    if (m.gewicht) extra.push(`${m.gewicht} kg`);
+    if (m.temp) extra.push(`${m.temp}°C`);
+    if (m.diarree) extra.push(`${m.diarree}x diarree`);
+    if (m.braken) extra.push(`${m.braken}x braken`);
+    if (m.vocht) extra.push(`${m.vocht}ml in`);
+    return `
+      <div class="history-item">
+        <div>
+          <strong>Score ${m.total}/16</strong>
+          <span class="badge ${cat.cls}">${cat.lbl}</span>
+          <button class="danger" style="float:right;width:auto;padding:4px 10px;font-size:11px" onclick="delMeting(${m.ts})">verwijder</button>
+        </div>
+        <div class="time">${tijd}${pct}</div>
+        ${extra.length ? `<div class="small">${extra.join(' · ')}</div>` : ''}
+        ${m.notitie ? `<div class="small" style="margin-top:4px;font-style:italic">"${escapeHtml(m.notitie)}"</div>` : ''}
+      </div>
+    `;
+  }).join('');
+  drawChart(data.slice().reverse());
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+window.delMeting = function(ts) {
+  if (!confirm('Meting verwijderen?')) return;
+  save(load().filter(m => m.ts !== ts));
+  renderHistory();
+};
+
+function drawChart(data) {
+  const canvas = document.getElementById('chart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+  if (data.length < 2) {
+    ctx.fillStyle = '#9ca3af'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('Minimaal 2 metingen nodig voor grafiek', W/2, H/2);
+    return;
+  }
+  const pad = 28;
+  const minT = data[0].ts, maxT = data[data.length-1].ts;
+  const xScale = t => pad + ((t - minT) / (maxT - minT || 1)) * (W - pad*2);
+  // score axis 0-16
+  const yScore = v => H - pad - (v / 16) * (H - pad*2);
+  // axes
+  ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+  [0, 4, 8, 12, 16].forEach(v => {
+    const y = yScore(v);
+    ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(W-pad, y); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(v, pad-4, y+3);
+  });
+  // score line
+  ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2; ctx.beginPath();
+  data.forEach((m, i) => {
+    const x = xScale(m.ts), y = yScore(m.total);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  data.forEach(m => {
+    ctx.fillStyle = '#2563eb'; ctx.beginPath();
+    ctx.arc(xScale(m.ts), yScore(m.total), 3, 0, Math.PI*2); ctx.fill();
+  });
+  // gewicht line
+  const gews = data.filter(m => m.gewicht);
+  if (gews.length >= 2) {
+    const minG = Math.min(...gews.map(m=>m.gewicht));
+    const maxG = Math.max(...gews.map(m=>m.gewicht));
+    const range = (maxG - minG) || 1;
+    const yG = v => H - pad - ((v - minG) / range) * (H - pad*2);
+    ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2; ctx.beginPath();
+    gews.forEach((m, i) => {
+      const x = xScale(m.ts), y = yG(m.gewicht);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    gews.forEach(m => {
+      ctx.fillStyle = '#10b981'; ctx.beginPath();
+      ctx.arc(xScale(m.ts), yG(m.gewicht), 3, 0, Math.PI*2); ctx.fill();
+    });
+  }
+}
+
+// tabs
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  ['nieuw','historie','instel'].forEach(n => {
+    document.getElementById('tab-'+n).classList.toggle('hide', n !== name);
+  });
+  if (name === 'historie') renderHistory();
+  if (name === 'instel') loadCfgForm();
+}
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => showTab(t.dataset.tab));
+});
+
+function loadCfgForm() {
+  const cfg = loadCfg();
+  document.getElementById('naam').value = cfg.naam || '';
+  document.getElementById('leeftijd').value = cfg.leeftijd || '';
+  document.getElementById('startgewicht').value = cfg.startgewicht || '';
+}
+document.getElementById('saveInstel').addEventListener('click', () => {
+  const cfg = {
+    naam: document.getElementById('naam').value.trim(),
+    leeftijd: document.getElementById('leeftijd').value.trim(),
+    startgewicht: parseFloat(document.getElementById('startgewicht').value) || null
+  };
+  saveCfg(cfg);
+  alert('Instellingen opgeslagen.');
+});
+
+document.getElementById('export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ config: loadCfg(), metingen: load() }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'uitdroging-metingen-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('wissen').addEventListener('click', () => {
+  if (!confirm('Weet je zeker dat je alle metingen wilt wissen? (instellingen blijven)')) return;
+  localStorage.removeItem(STORE_KEY);
+  alert('Metingen gewist.');
+  renderHistory();
+});
+
+loadCfgForm();
+renderLive();
+</script>
+</body>
+</html>
